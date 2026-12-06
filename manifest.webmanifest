@@ -1,0 +1,14 @@
+{
+  "name": "One Bag 2027",
+  "short_name": "One Bag",
+  "description": "Track a life that fits in one 8.5-litre backpack.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#f0b90b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

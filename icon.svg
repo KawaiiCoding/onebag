@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#f0b90b"/>
+  <!-- handle -->
+  <path d="M206 132c0-30 22-52 50-52s50 22 50 52" fill="none" stroke="#1d1c1a" stroke-width="26" stroke-linecap="round"/>
+  <!-- body -->
+  <rect x="136" y="124" width="240" height="312" rx="84" fill="#1d1c1a"/>
+  <!-- lid seam -->
+  <path d="M152 236h208" stroke="#f0b90b" stroke-width="12" stroke-linecap="round"/>
+  <!-- front pocket -->
+  <rect x="186" y="288" width="140" height="96" rx="26" fill="none" stroke="#f0b90b" stroke-width="12"/>
+  <!-- zip pull -->
+  <rect x="246" y="222" width="20" height="44" rx="10" fill="#f0b90b"/>
+</svg>
