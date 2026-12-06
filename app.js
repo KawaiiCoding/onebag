@@ -9,7 +9,7 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const ZONE_ORDER = ["worn", "packed", "strapped", "base"];
   const ZONE_VERB = { worn: "Wear", packed: "Pack", strapped: "Strap outside", base: "Leave at base" };
-  const LOG_ICON = { restore: "plus", move: "swap", replace: "refresh", remove: "out", add: "plus", got: "check", test: "flask", wish: "hourglass", trip: "luggage" };
+  const LOG_ICON = { restock: "refresh", restore: "plus", move: "swap", replace: "refresh", remove: "out", add: "plus", got: "check", test: "flask", wish: "hourglass", trip: "luggage" };
   // Line icons, drawn on a 24-unit grid and coloured by the surrounding text.
   const ICONS = {
       "backpack": "M8 7V6a4 4 0 0 1 8 0v1 M6 10a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z M9 14h6v3H9z",
@@ -160,7 +160,7 @@
   function renderKit() {
     const s = OB.stats(state, today());
     const toGet = OB.live(state).filter((i) => !i.owned);
-    const chips = [["all", "All", s.total], ...ZONE_ORDER.map((z) => [z, ZONE_SHORT[z], z === "strapped" ? `${s.strapped}/${s.strapMax}` : s.counts[z]])];
+    const chips = [["all", "All", s.total + s.consumables], ...ZONE_ORDER.map((z) => [z, ZONE_SHORT[z], z === "strapped" ? `${s.strapped}/${s.strapMax}` : s.counts[z]]), ["used", "Consumables", s.consumables]];
     let html = `<div class="filters">${chips
       .map(([id, label, count]) => `<button data-act="filter" data-id="${id}" aria-pressed="${ui.filter === id}">${esc(label)} <i>${esc(count)}</i></button>`)
       .join("")}</div>`;
@@ -168,9 +168,20 @@
       html += `<p class="tip"><span><b>Hold and drag</b> an item to move it. <b>Tap</b> it for details.</span><button data-act="tip-close" aria-label="Hide this tip">${icon("close")}</button></p>`;
     }
     // Things still to get come first, as one swipeable row, so the shopping list is always the first thing you see.
-    if (toGet.length) {
+    if (toGet.length && ui.filter !== "used") {
       html += `<section class="zone toget"><div class="zone-head"><h2>Still to get</h2><small>${toGet.length}</small></div>
         <div class="strip-row">${toGet.map(card).join("")}</div></section>`;
+    }
+    if (ui.filter === "used") {
+      // The overview: every consumable in one list, wherever it is kept, with a one-tap restock.
+      const rows = OB.consumables(state, today());
+      main.innerHTML = html + `<section class="zone used"><div class="zone-head"><h2>${icon("refresh")} Consumables</h2><small>${rows.length} · not counted as items</small></div>
+        <p class="hint">Things that get used up. Each one is kept in the bag or at base like anything else; here you see them all and record when you buy more.</p>
+        ${rows.length ? `<ul class="list used">${rows.map((c) => `<li>
+          <button class="who" data-act="open" data-id="${esc(c.item.id)}" title="${esc(c.item.name)}">${pic(c.item)}<span><b>${esc(c.item.name)}</b>
+            <small>${esc(ZONE_SHORT[c.item.zone])} · ${c.last ? `restocked ${esc(niceDate(c.last))}` : "not restocked yet"}${c.thisYear ? ` · ${c.thisYear}× this year` : ""}${c.cost ? ` · ${money(c.cost)}` : ""}</small></span></button>
+          <span class="row"><input type="number" class="mini" data-price-for="${esc(c.item.id)}" min="0" step="0.01" inputmode="decimal" placeholder="€" aria-label="Price paid in euros"><button class="btn" data-act="restock" data-id="${esc(c.item.id)}">Restock</button></span></li>`).join("")}</ul>` : `<p class="empty">No consumables yet. Add one with the + button and tick "Gets used up".</p>`}</section>`;
+      return;
     }
     html += `<div class="board ${ui.filter === "all" ? "all" : ""}">`;
     for (const zone of ZONE_ORDER) {
@@ -197,6 +208,7 @@
           <p>${item.litres ? `${esc(item.litres)} L · ` : ""}${typeof item.grams === "number" ? `${esc(item.grams)} g · ` : ""}${typeof item.price === "number" ? `${money(item.price)} · ` : ""}on ${trips} ${trips === 1 ? "trip" : "trips"}</p></div>
         <button class="x" data-act="close" aria-label="Close">${icon("close")}</button></div>
       ${item.owned ? "" : `${priceField("f-got-price")}<button class="btn primary" data-act="got">I have it now</button>`}
+      ${item.consumable && item.owned ? `<div class="two">${priceField("f-restock-price")}<button class="btn primary restock" data-act="restock" data-id="${esc(item.id)}">Restock</button></div>` : ""}
       ${zoneButtons ? `<div class="row">${zoneButtons}</div>
       <label>Why? (optional)<input type="text" id="f-why" maxlength="140" placeholder="Reason for the move"></label>` : ""}
       <div class="row">
@@ -217,6 +229,7 @@
         <div class="two">
           <label>Litres in the bag<input type="number" id="f-litres" min="0" max="50" step="0.05" inputmode="decimal" value="${esc(item.litres)}"></label>
           <label>Icon<input type="text" id="f-icon" maxlength="4" value="${esc(item.icon)}"></label></div>
+        <label class="check"><input type="checkbox" id="f-consumable" ${item.consumable ? "checked" : ""}> Gets used up and bought again (a consumable)</label>
         <button class="btn" data-act="edit">Save</button></details>
     </div>`;
     dlg.showModal();
@@ -236,6 +249,7 @@
         <label>Icon<input type="text" id="n-icon" maxlength="4" value="📦"></label></div>
       <div class="two">${priceField("n-price")}
         <label>Weight in grams (optional)<input type="number" id="n-grams" min="0" step="1" inputmode="numeric"></label></div>
+      <label class="check"><input type="checkbox" id="n-consumable"> Gets used up and bought again (a consumable)</label>
       <label>Why is it joining?<input type="text" id="n-why" maxlength="140"></label>
       <button class="btn primary" data-act="add-item">Add to the kit</button></div>`;
     dlg.showModal();
@@ -387,7 +401,7 @@
         <div class="bar"><i style="width:${yearPct}%"></i></div>
         <small>${s.day ? `${yearPct}% of ${year} done` : `Starts on 1 January ${OB.START.slice(0, 4)}`}</small>
         <div class="tiles">
-          <div class="stat"><small>Items</small><strong>${s.total}</strong></div>
+          <div class="stat"><small>Items</small><strong>${s.total}<i> + ${s.consumables} consumables</i></strong></div>
           <div class="stat"><small>Bag</small><strong>${s.litres}<i> / ${s.bag} L</i></strong></div>
           <div class="stat"><small>Trips</small><strong>${s.trips}<i> · ${s.nights} ${s.nights === 1 ? "night" : "nights"}</i></strong></div>
           <div class="stat"><small>Spent</small><strong>${money(spend.total)}</strong></div></div>
@@ -427,6 +441,7 @@
         <div class="two">
           <div class="stat"><small>Bought since the start</small><strong>${money(spend.total)}</strong></div>
           <div class="stat"><small>What the kit cost</small><strong>${money(spend.kitValue)}</strong></div></div>
+        ${spend.consumables ? `<p class="hint">Of that, ${money(spend.consumables)} went on consumables.</p>` : ""}
         ${Object.keys(spend.byYear).length > 1 ? `<p class="hint">${Object.entries(spend.byYear).map(([y, v]) => `${esc(y)}: ${money(v)}`).join(" · ")}</p>` : ""}
         <p class="hint">${spend.unpriced ? `${spend.unpriced} of your items have no price yet. Tap an item, then "Price, weight, size and icon", to add what it cost.` : "Every item has a price."}</p>
         ${spend.entries.length ? `<ul class="list">${[...spend.entries].reverse().map((e) => `<li><span>${esc(e.name)}<small>${esc(niceDate(e.date))}</small></span><b>${money(e.price)}</b></li>`).join("")}</ul>` : ""}</div>
@@ -586,10 +601,10 @@
     },
     edit() {
       const id = $(".dlg", dlg).dataset.id;
-      if (done(OB.edit(state, id, { litres: val("#f-litres"), icon: val("#f-icon").trim(), price: val("#f-price"), grams: val("#f-grams") }), "Saved.")) openItem(id);
+      if (done(OB.edit(state, id, { litres: val("#f-litres"), icon: val("#f-icon").trim(), price: val("#f-price"), grams: val("#f-grams"), consumable: !!($("#f-consumable", dlg) && $("#f-consumable", dlg).checked) }), "Saved.")) openItem(id);
     },
     "add-item"() {
-      const result = OB.add(state, { name: val("#n-name"), slot: val("#n-slot"), zone: val("#n-zone"), litres: val("#n-litres"), icon: val("#n-icon").trim(), price: val("#n-price"), grams: val("#n-grams") }, val("#n-why"), today());
+      const result = OB.add(state, { name: val("#n-name"), slot: val("#n-slot"), zone: val("#n-zone"), litres: val("#n-litres"), icon: val("#n-icon").trim(), price: val("#n-price"), grams: val("#n-grams"), consumable: !!($("#n-consumable", dlg) && $("#n-consumable", dlg).checked) }, val("#n-why"), today());
       if (done(result, "Added to the kit.")) dlg.close();
     },
     "open-entry": (el) => openEntry(Number(el.dataset.id)),
@@ -605,6 +620,12 @@
     },
     restore(el) {
       if (done(OB.restore(state, el.dataset.id, today()), "It is back in the kit.")) dlg.close();
+    },
+    restock(el) {
+      const id = el.dataset.id;
+      const inDialog = dlg.open && $("#f-restock-price", dlg);
+      const field = inDialog || (main.querySelector ? main.querySelector(`[data-price-for="${id}"]`) : null);
+      if (done(OB.restock(state, id, today(), field ? field.value : ""), "Restocked.") && dlg.open) dlg.close();
     },
     "new-trip": () => openTrip(""),
     "open-trip": (el) => openTrip(el.dataset.id),

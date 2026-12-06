@@ -92,6 +92,15 @@ assert.match(main.innerHTML, /Still to get/);
 act("tip-close");
 assert.doesNotMatch(main.innerHTML, /Hold and drag/, "the tip stays hidden once closed");
 
+// consumables overview and restock
+act("filter", { id: "used" });
+assert.match(main.innerHTML, /Tempo tissues/);
+assert.match(main.innerHTML, /not restocked yet/);
+act("restock", { id: idOf("Tempo tissues") });
+assert.match(el("#toast").innerHTML, /Restocked/);
+assert.match(main.innerHTML, /1× this year|restocked \d+ \w+ \d{4}/);
+act("filter", { id: "all" });
+
 // replace → timeline
 act("open", { id: idOf("Levi's 501 jeans, light blue") });
 fields["#f-new"] = "Uniqlo Smart trousers";

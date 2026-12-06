@@ -1,6 +1,8 @@
 // Starting kit for the one-bag challenge (starts 1 January 2027, runs as long as you keep going). Litres are rough estimates; edit an item in the app to correct them.
 // img: a product photo shipped in img/. A photo you take in the app replaces it.
 // ownPhoto: the shipped picture is a photo of my actual item, shown as it is instead of on the grey product tile.
+// consumable: something that gets used up and bought again (toothpaste, tissues). It has a place like anything else,
+// but it is restocked instead of replaced and is not counted as a possession.
 // zones: where an item is allowed to be. Shoes and the heavy jacket never go in or on the bag.
 (function (g) {
   const ALL = ["worn", "packed", "strapped", "base"];
@@ -65,13 +67,21 @@
     it("torch-1", "Torch", "Jeebel mini torch", "🔦", "packed", 0.03, { img: "img/torch.jpg", ownPhoto: true }),
 
     it("toiletries-1", "Toiletries", "Toothbrush", "🪥", "packed", 0.03, { img: "img/toothbrush.jpg" }),
-    it("toiletries-2", "Toiletries", "Natch toothpaste tabs", "🧴", "packed", 0.1, { img: "img/toothpaste.jpg" }),
-    it("toiletries-3", "Toiletries", "Floss", "🧵", "packed", 0.02, { img: "img/floss.jpg" }),
+    it("toiletries-2", "Toiletries", "Natch toothpaste tabs", "🧴", "packed", 0.1, { img: "img/toothpaste.jpg", consumable: true }),
+    it("toiletries-3", "Toiletries", "Floss", "🧵", "packed", 0.02, { img: "img/floss.jpg", consumable: true }),
     it("toiletries-4", "Toiletries", "Wilkinson Intuition razor with trimmer", "🪒", "packed", 0.08, { owned: false, img: "img/razor.jpg" }),
     it("toiletries-5", "Toiletries", "Nail clippers (Japan)", "💅", "packed", 0.02, { img: "img/clippers.jpg" }),
     it("toiletries-6", "Toiletries", "KAI small scissors (Japan)", "✂️", "packed", 0.02, { img: "img/scissors.jpg" }),
 
-    it("first-aid-1", "First aid", "First aid tin: plasters, ibuprofen, antiseptic", "🩹", "packed", 0.1),
+    it("first-aid-1", "First aid", "First aid tin: plasters, ibuprofen, antiseptic", "🩹", "packed", 0.1, { consumable: true }),
+
+    it("tissues-1", "Consumables", "Tempo tissues", "🧻", "packed", 0.05, { consumable: true }),
+    it("soap-1", "Consumables", "Soap", "🧼", "base", 0.1, { consumable: true }),
+    it("shampoo-1", "Consumables", "Shampoo", "🧴", "base", 0.3, { consumable: true }),
+    it("deodorant-1", "Consumables", "Deodorant", "🧴", "base", 0.1, { consumable: true }),
+    it("sunscreen-1", "Consumables", "Sunscreen", "🧴", "base", 0.1, { consumable: true }),
+    it("laundry-1", "Consumables", "Laundry soap", "🧼", "base", 0.2, { consumable: true }),
+    it("dishtabs-1", "Consumables", "Dishwasher tabs", "🫧", "base", 0.3, { consumable: true, zones: BASE_ONLY }),
 
     it("wallet-1", "Wallet", "Slim wallet with cards, ID and first aid", "👛", "worn", 0, { img: "img/wallet.jpg", ownPhoto: true }),
     it("documents-1", "Documents", "German passport", "🛂", "worn", 0, { img: "img/passport.jpg", ownPhoto: true }),

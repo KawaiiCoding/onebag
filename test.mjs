@@ -177,6 +177,28 @@ assert.ok(OB.exportMarkdown(OB.seedState(OB_SEED, "2026-12-06"), "2026-12-06").i
   assert.equal(old.log.length, 1, "its record is kept");
 }
 
+// consumables
+{
+  const kit = OB.seedState(OB_SEED, "2026-12-06");
+  const paste = kit.items.find((i) => i.name === "Natch toothpaste tabs").id;
+  const st = OB.stats(kit, "2027-01-10");
+  assert.equal(st.total + st.consumables, kit.items.length, "consumables are counted apart from possessions");
+  assert.ok(st.consumables >= 9);
+  assert.equal(OB.restock(kit, kit.items.find((i) => i.slot === "Laptop").id, "2027-01-10").ok, false, "only consumables restock");
+  assert.equal(OB.restock(kit, paste, "2027-01-10", "8.90").ok, true);
+  assert.equal(OB.restock(kit, paste, "2027-04-02", "8.90").ok, true);
+  assert.equal(OB.restock(kit, paste, "2028-01-05").ok, true);
+  const row = OB.consumables(kit, "2027-06-01").find((c) => c.item.id === paste);
+  assert.deepEqual([row.last, row.thisYear, row.times, row.cost], ["2028-01-05", 2, 3, 17.8]);
+  assert.equal(OB.spending(kit).consumables, 17.8);
+  assert.ok(!OB.timeline(kit, { today: "2028-02-01" }).rows.some((r) => r.cells.flat().length), "restocking does not clutter the timeline");
+  const tissues = OB.add(kit, { name: "Lip balm", slot: "Consumables", zone: "packed", consumable: true }, "Winter", "2027-01-11");
+  assert.equal(OB.find(kit, tissues.id).consumable, true);
+  OB.edit(kit, tissues.id, { consumable: false });
+  assert.equal(OB.find(kit, tissues.id).consumable, undefined);
+  assert.ok(OB.exportMarkdown(kit, "2028-02-01").includes("| Natch toothpaste tabs | In the bag | 3× | 2028-01-05 | €17.80 |"));
+}
+
 // the Progress screen's helpers
 {
   const kit = OB.seedState(OB_SEED, "2026-12-06");

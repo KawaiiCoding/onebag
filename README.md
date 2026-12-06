@@ -23,6 +23,7 @@ Everything in the repository is public, including `data.js` (the list of what I 
 ## What it does
 
 - **Kit:** hold and drag an item to another place (worn, bag, outside, base), with Undo after each move. Tap an item to add your own photo, replace it or let it go, each with a reason.
+- **Consumables:** toothpaste, tissues, soap and the like are kept in a place like anything else, but have their own overview with a one-tap restock, and are not counted as possessions.
 - **Trips:** log a trip with everything that came along. Each item shows how many trips it has been on.
 - **Timeline:** one row per kind of item, one column per year or per month, filled only where something changed, with the reason.
 - **Log:** every move, swap, pack test and trip, newest first. Tap an entry to correct its date, reason or price, or to bring back something let go by mistake.

@@ -174,6 +174,7 @@
     const grams = parseGrams(fields.grams);
     const fresh = withPrice({ id, slot, name, icon: fields.icon || "📦", zone, litres, owned: true, zones: Object.keys(ZONES), first: "", since: date }, paid);
     if (grams !== null) fresh.grams = grams;
+    if (fields.consumable) fresh.consumable = true;
     state.items.push(fresh);
     push(state, withPrice({ t: "add", id, slot, name, to: zone, why: reason, date }, paid));
     const litresNow = packedLitres(state);
@@ -196,6 +197,10 @@
     item.edited = true;
     if (fields.litres !== undefined) item.litres = Math.max(0, Number(fields.litres) || 0);
     if (fields.icon) item.icon = fields.icon;
+    if (fields.consumable !== undefined) {
+      if (fields.consumable) item.consumable = true;
+      else delete item.consumable;
+    }
     if (fields.grams !== undefined) {
       const grams = parseGrams(fields.grams);
       if (grams === null) delete item.grams;
@@ -250,7 +255,33 @@
     const items = live(state).filter((i) => i.owned);
     const priced = items.filter((i) => typeof i.price === "number");
     const sum = (list) => Math.round(list.reduce((n, x) => n + x.price, 0) * 100) / 100;
-    return { entries, byYear, total: sum(entries), kitValue: sum(priced), priced: priced.length, unpriced: items.length - priced.length };
+    return { entries, byYear, total: sum(entries), consumables: sum(entries.filter((e) => e.t === "restock")), kitValue: sum(priced), priced: priced.length, unpriced: items.filter((i) => !i.consumable).length - priced.filter((i) => !i.consumable).length };
+  }
+
+  // ── Consumables: used up and bought again ──
+  function restock(state, id, date, price) {
+    const item = find(state, id);
+    if (!item || item.zone === "gone") return { ok: false, error: "That item is no longer in the kit." };
+    if (!item.consumable) return { ok: false, error: `${item.name} is not marked as a consumable.` };
+    const paid = parsePrice(price);
+    item.owned = true;
+    push(state, withPrice({ t: "restock", id, slot: item.slot, name: item.name, date }, paid));
+    return { ok: true };
+  }
+  // One line per consumable: where it is, when it was last restocked, how often this year and what it has cost in total.
+  function consumables(state, today) {
+    const year = today.slice(0, 4);
+    return live(state).filter((i) => i.consumable).map((item) => {
+      const buys = state.log.filter((e) => e.t === "restock" && e.id === item.id);
+      const last = buys.reduce((d, e) => (e.date > d ? e.date : d), "");
+      return {
+        item,
+        last,
+        thisYear: buys.filter((e) => e.date.slice(0, 4) === year).length,
+        times: buys.length,
+        cost: Math.round(buys.reduce((n, e) => n + (e.price || 0), 0) * 100) / 100,
+      };
+    });
   }
 
   // ── Correcting the record ──
@@ -339,7 +370,8 @@
       strapped: inZone(state, "strapped").length,
       strapMax: STRAP_MAX,
       counts: Object.fromEntries(Object.keys(ZONES).map((z) => [z, inZone(state, z).length])),
-      total: items.length,
+      total: items.filter((i) => !i.consumable).length,
+      consumables: items.filter((i) => i.consumable).length,
       owned,
       toGet: items.length - owned,
       daysUntilStart: Math.max(0, before),
@@ -476,6 +508,7 @@
       case "add": return `${e.name} joined (${z(e.to)})`;
       case "restore": return `${e.name} came back (${z(e.to)})`;
       case "got": return `${e.name} is now owned`;
+      case "restock": return `${e.name} restocked`;
       case "test": return `${e.name}${e.kg ? ` at ${e.kg} kg` : ""}`;
       case "wish": return `${e.name}: ${e.to === "bought" ? "bought after waiting" : "dropped from the wish list"}`;
       case "trip": return `Trip: ${e.name} with ${e.count} items`;
@@ -493,6 +526,7 @@
     out.push(table(["Measure", "Value"], [
       ["Day of the challenge", s.day ? `${s.day}${s.year > 1 ? ` (year ${s.year})` : ""}` : `starts in ${s.daysUntilStart} days`],
       ["Items in the kit", s.total],
+      ["Consumables, not counted as items", s.consumables],
       ["Worn / in the bag / outside / at base", `${s.counts.worn} / ${s.counts.packed} / ${s.counts.strapped} / ${s.counts.base}`],
       ["Bag, by estimate", `${s.litres} of ${s.bag} litres`],
       ["Bag weight, items weighed so far", s.packedWeighed ? `${(s.packedGrams / 1000).toFixed(2)} kg from ${s.packedWeighed} of ${s.counts.packed} items` : "not recorded"],
@@ -510,6 +544,8 @@
     const tl = timeline(state, { today });
     out.push("## Timeline", "", "One row per kind of item. A cell is filled only in the year something changed.", "");
     out.push(table(["Item", "Start", ...tl.columns], tl.rows.map((r) => [r.slot, r.start.join("; "), ...r.cells.map((c) => c.map((x) => (x.why ? `${x.text} (${x.why})` : x.text)).join("; "))])), "");
+    const used = consumables(state, today);
+    out.push("## Consumables", "", table(["What", "Where", "Restocked", "Last time", "Cost"], used.map((c) => [c.item.name, ZONES[c.item.zone], `${c.times}×`, c.last, c.cost ? eur(c.cost) : ""])), "");
     out.push("## Trips", "", table(["From", "To", "Where", "Nights", "Items", "Note"], sortedTrips(state).reverse().map((t) => [t.start, t.end || t.start, t.name, tripNights(t), t.items.length, t.note])), "");
     out.push("## Pack tests", "", table(["Date", "Closed", "Weight", "Litres by estimate", "Note"], state.tests.map((t) => [t.date, t.closed ? "yes" : "no", t.kg ? `${t.kg} kg` : "", t.litres, t.note])), "");
     out.push("## Wish list", "", table(["Added", "What", "Why", "Outcome", "Price"], state.wishlist.map((w) => [w.added, w.name, w.why, w.status, eur(w.price)])), "");
@@ -522,6 +558,6 @@
     BAG_L, STRAP_MAX, START, WAIT_DAYS, ZONES,
     seedState, seedHash, syncSeed, find, live, inZone, packedLitres,
     move, undoMove, replace, letGo, add, gotIt, edit, packTest,
-    addWish, wishDaysLeft, resolveWish, spending, parsePrice, editEntry, deleteEntry, restore, describe, exportMarkdown, saveTrip, deleteTrip, tripNights, tripsWith, sortedTrips, stats, badges, testsByMonth, nextUp, timeline, namesAt, daysBetween,
+    addWish, wishDaysLeft, resolveWish, spending, parsePrice, restock, consumables, editEntry, deleteEntry, restore, describe, exportMarkdown, saveTrip, deleteTrip, tripNights, tripsWith, sortedTrips, stats, badges, testsByMonth, nextUp, timeline, namesAt, daysBetween,
   };
 })(typeof globalThis !== "undefined" ? globalThis : window);
